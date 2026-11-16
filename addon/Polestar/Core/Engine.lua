@@ -13421,7 +13421,8 @@ end
 -- only place the Hearthstone and teleports leave from: a trainer a flight or
 -- a teleport brings near is near, one on the far side of a mountain is not.
 -- A Hearthstone not spent on the way there can take the player back, when it
--- saves as much as the planner asks of it (Nav.HEARTH_MARGIN). Also the
+-- saves as much as the planner asks of it (Nav.HEARTH_MARGIN), once its
+-- cooldown left after the way there has passed. Also the
 -- leg it goes on (1: before the live step's work) and its detour, and with
 -- `later` the cheapest detour on any later leg (Engine.TrainNow). Nil when
 -- the guide has no route ahead of the player to measure against.
@@ -13430,16 +13431,18 @@ function Own.trainerOnRoute(list, tier, later)
 	local pts = here and Own.routePoints()
 	if not pts or #pts == 0 then return nil end
 	local Nav = ns.Nav
-	local inn = Nav and Nav.HearthInn and Nav.HearthInn()
+	local inn, wait
+	if Nav and Nav.HearthInn then inn, wait = Nav.HearthInn() end
 	local hearthed = {} -- [i] = seconds to pts[i] by the Hearthstone, or false
-	local function on(t, i)
+	-- From trainer t to pts[i], reached `elapsed` seconds from now.
+	local function on(t, i, elapsed)
 		local tb = ns.TravelCost(t, pts[i])
 		if not inn then return tb end
 		if hearthed[i] == nil then
 			local s = ns.TravelCost(inn, pts[i])
 			hearthed[i] = s and s + Nav.HEARTH_SECONDS or false
 		end
-		local h = hearthed[i]
+		local h = hearthed[i] and hearthed[i] + math.max(0, wait - elapsed)
 		if h and (not tb or h + Nav.HEARTH_MARGIN <= tb) then return h end
 		return tb
 	end
@@ -13448,8 +13451,9 @@ function Own.trainerOnRoute(list, tier, later)
 		local ab, at, tb = ns.TravelCost(a, pts[i]), ns.TravelCost(a, t), ns.TravelCost(t, pts[i])
 		local via = at and tb and at + tb
 		if i == 1 and inn then
-			local kept, back = ns.TravelCost(nil, t, false, true), on(t, 1)
-			if kept and back and (not via or kept + back < via) then via = kept + back end
+			local kept = ns.TravelCost(nil, t, false, true)
+			local back = kept and on(t, 1, kept)
+			if back and (not via or kept + back < via) then via = kept + back end
 		end
 		return ab and via and via - ab
 	end

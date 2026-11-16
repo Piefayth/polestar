@@ -36,7 +36,7 @@ local teleport, inn
 ${fakes}
 local function at(p) return { map = 1429, x = p.x, y = p.y } end
 local function run(a, b) return Polestar.DirectTravelCost(a, b) end
-Nav.HearthInn = function() return inn and at(inn) or nil end
+Nav.HearthInn = function() if inn then return at(inn), 0 end end
 Nav.EstimateTravel = function(from, to, _, noHearth)
 	local s = run(from or Polestar.PlayerPoint(), to)
 	if from == nil and teleport then s = math.min(s, 10 + run(at(teleport), to)) end

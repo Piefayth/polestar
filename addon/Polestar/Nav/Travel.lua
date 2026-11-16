@@ -3890,14 +3890,17 @@ local function pointWorld(p)
 	return C.MapToWorld(p.map, p.x, p.y, p.f)
 end
 
--- The inn the player's Hearthstone takes them to now ({ c, wx, wy, map, ... }), or nil: none in the bags, on
--- cooldown, bound where no inn is known, a ghost, or a quest timer running (the player's own estimates leave
--- the Hearthstone out then too). For the Engine's training detour, which may keep it for the way back.
+-- The inn the player's Hearthstone takes them to ({ c, wx, wy, map, ... }) and the seconds until it is off
+-- cooldown (0: ready), or nil: none in the bags, bound where no inn is known, a ghost, or a quest timer
+-- running (the player's own estimates leave the Hearthstone out then too). For the Engine's training
+-- detour, which may keep it for the way back.
 function Nav.HearthInn()
 	local timed
 	if timedCheck then timed = readTimed() else timed = questTimed end
-	if timed or isGhost() or hearthWait() ~= 0 then return nil end
-	return (bindInn())
+	local wait = not timed and not isGhost() and hearthWait()
+	if not wait then return nil end
+	local inn = bindInn()
+	if inn then return inn, wait end
 end
 
 -- The cache's key for an estimate from `from` (nil: the player) to `to`, the

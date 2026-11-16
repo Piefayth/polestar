@@ -704,8 +704,9 @@ fn horde_hunter_in_stranglethorn_vale_routes_to_kragg_not_orgrimmar_6115() {
 
 // A Druid about to hearth with class training due: Teleport: Moonglade (faked: 10 s from the player to
 // (10, 10)) and the Hearthstone back cost seconds before the hearth, and a long haul at any later leg,
-// so the arrow goes now. With no Hearthstone to spend, now is no cheaper than later: no trip.
-fn train_now(stone: bool) -> Value {
+// so the arrow goes now. With no Hearthstone to spend, now is no cheaper than later: no trip. A stone
+// still cooling counts with its wait left after the way there (`wait`, seconds).
+fn train_now(stone: bool, wait: u32) -> Value {
 	emitted(&RunAddon {
 		stubs: vec!["stub_world.lua"],
 		before: r#"local w = stub.world
@@ -731,12 +732,12 @@ local function run(a, b) return Polestar.DirectTravelCost(a, b) end
 local teleport, inn = { x = 10, y = 10 }, STONE and { x = 50, y = 88 } or nil
 Polestar.Nav = { HEARTH_SECONDS = 15, HEARTH_MARGIN = 120 }
 local Nav = Polestar.Nav
-Nav.HearthInn = function() return inn and at(inn) or nil end
+Nav.HearthInn = function() if inn then return at(inn), WAIT end end
 Nav.EstimateTravel = function(from, to, _, noHearth)
 	local s = run(from or Polestar.PlayerPoint(), to)
 	if from == nil then s = math.min(s, 10 + run(at(teleport), to)) end
 	if from == nil and inn and not noHearth then
-		local h = Nav.HEARTH_SECONDS + run(at(inn), to)
+		local h = Nav.HEARTH_SECONDS + WAIT + run(at(inn), to)
 		if h + Nav.HEARTH_MARGIN <= s then s = h end
 	end
 	return s
@@ -745,7 +746,8 @@ end"#,
 			"local t = Polestar.Engine.TrainNow(); emit({ npc = t and t.npc or false })",
 		]
 		.join("\n")
-		.replace("STONE", if stone { "true" } else { "false" }),
+		.replace("STONE", if stone { "true" } else { "false" })
+		.replace("WAIT", &wait.to_string()),
 		..Default::default()
 	})
 	.remove(0)
@@ -753,6 +755,12 @@ end"#,
 
 #[test]
 fn a_druid_about_to_hearth_is_sent_to_moonglade_first_and_not_without_a_hearthstone_to_spend() {
-	assert_eq!(train_now(true), json!({ "npc": 95 }));
-	assert_eq!(train_now(false), json!({ "npc": false }));
+	assert_eq!(train_now(true, 0), json!({ "npc": 95 }));
+	assert_eq!(train_now(false, 0), json!({ "npc": false }));
+}
+
+#[test]
+fn a_hearthstone_ready_by_the_time_the_druid_has_trained_takes_him_back_one_cooling_for_an_hour_does_not() {
+	assert_eq!(train_now(true, 5), json!({ "npc": 95 }), "ready 5 s from now, the teleport takes 10");
+	assert_eq!(train_now(true, 3000), json!({ "npc": false }));
 }
