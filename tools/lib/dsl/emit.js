@@ -21,7 +21,7 @@ const WHEN_KEYS = ['k', 'neg', 'op', 'n', 'frac', 'q', 'item', 'spell', 'name', 
 // `z` (heights.js) follows y, `node` and `area` (places.js) precede map: a
 // goal without them is emitted as before.
 const GOAL_KEYS = [
-	't', 'class', 'zone', 'spell', 'spellName', 'specs', 'way', 'off', 'faction', 'factionName', 'standing', 'points', 'achievement', 'achievementName', 'criteria',
+	't', 'class', 'spell', 'spellName', 'specs', 'way', 'off', 'faction', 'factionName', 'standing', 'points', 'achievement', 'achievementName', 'criteria',
 	// `gather` (a `collect … gather`, true or { max, min, rank, skill, skillLine }) follows count: the item's gather way.
 	'quest', 'title', 'target', 'npc', 'npcName', 'object', 'objName', 'item', 'itemName', 'makes', 'count', 'gather', 'oi', 'upto', 'skill', 'skillLine', 'rank', 'rankMax', 'level', 'frac', 'grind', 'money', 'untilSkill', 'yellow', 'grey',
 	'reagents', 'location', 'minLevel', 'qlvl', 'pre', 'preAll', 'closedBy', 'parent', 'preTitles', 'text', 'node', 'area', 'map', 'x', 'y', 'z', 'f', 'r', 'spots', 'spread', 'optional', 'either', 'lure', 'only', 'profLine', 'profName', 'profRank', 'note',

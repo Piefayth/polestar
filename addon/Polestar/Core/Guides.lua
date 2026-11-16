@@ -153,24 +153,26 @@ local function directTravelCost(from, to)
 end
 ns.DirectTravelCost = directTravelCost
 
--- `from` nil: the player where they stand, the way the arrow would take them:
--- flights they know from here and the Hearthstone or a teleport when it pays
--- (Nav.EstimateTravel's own player estimate); a point never counts those.
--- `coarse` (the player only): kept by the player's coarse position for the
--- next ranking of the same places (Nav.EstimateTravelCoarse).
-function ns.TravelCost(from, to, coarse)
+-- Seconds from `from` to `to` ({ map, x, y, f }), by the travel planner when
+-- Nav is loaded, else straight. `from` nil: the player where they stand, the
+-- way the arrow would take them: flights they know from here and the
+-- Hearthstone or a teleport when it pays (Nav.EstimateTravel's own player
+-- estimate); a point never counts those.
+-- `coarse` (the player only, when `noHearth` is not set): kept by the player's
+-- coarse position for the next ranking of the same places
+-- (Nav.EstimateTravelCoarse). `noHearth`: without the Hearthstone.
+function ns.TravelCost(from, to, coarse, noHearth)
 	local nav = ns.Nav
-	local estimate = coarse and from == nil and nav and nav.EstimateTravelCoarse
+	local estimate = coarse and not noHearth and from == nil and nav and nav.EstimateTravelCoarse
 	if estimate then
 		local ok, s = pcall(estimate, to)
 		if ok and type(s) == "number" then return s end
 	elseif nav and nav.EstimateTravel then
-		local ok, s = pcall(nav.EstimateTravel, from, to)
+		local ok, s = pcall(nav.EstimateTravel, from, to, nil, noHearth)
 		if ok and type(s) == "number" then return s end
 	end
 	from = from or ns.PlayerPoint()
-	if not from then return nil end
-	return directTravelCost(from, to)
+	return from and directTravelCost(from, to) or nil
 end
 
 -- The player's live position as a travel point, or nil (instance, loading).
@@ -497,25 +499,6 @@ function Own.packedGoals(steps)
 	for _, step in ipairs(steps) do
 		for _, goal in ipairs(step.goals) do
 			if rawget(goal, "spotsPacked") ~= nil and getmetatable(goal) == nil then setmetatable(goal, Own.PACKED) end
-		end
-	end
-end
-
--- A `train class` goal keeps to its step's zone (`zone`, the Engine's pickFor)
--- only in Polestar's own packs (an id reserved for Polestar; the imported
--- guides are players'), whose guides train each race in its own town. A
--- community pack's or an imported guide's step can't know the player's race
--- (the Protection Paladin pack's training steps in Dun Morogh and Ironforge
--- sent Human paladins to the Dwarf trainers), so its goals go to the nearest
--- trainer of the player's class the arrow can reach instead: they are keys of
--- Guides.AnyTrainer (weak), and pickFor leaves their zone aside. The goal
--- keeps its zone, as written (a shared string carries it, #1364).
-Guides.AnyTrainer = setmetatable({}, { __mode = "k" })
-function Own.trainZones(steps, r)
-	if r and Guides.RESERVED[r.id] and not r.imported then return end
-	for _, step in ipairs(steps) do
-		for _, goal in ipairs(step.goals) do
-			if goal.t == "train" and goal.class and rawget(goal, "zone") ~= nil then Guides.AnyTrainer[goal] = true end
 		end
 	end
 end
@@ -1086,7 +1069,6 @@ function Guides.Steps(def)
 	local list = Own.readSource(def) or { { title = def.title, goals = { { t = "note", text = L["This guide could not be read."] } } } }
 	Own.stepImages(list, packs[def.pack])
 	Own.packedGoals(list)
-	Own.trainZones(list, packs[def.pack])
 	rawset(def, "steps", list)
 	ns.GuideTexts.PrepareSteps(def)
 	escapeTree(list, {}, ID_KEYS)
@@ -1276,7 +1258,6 @@ function ns.RegisterGuide(def)
 	if not deferred then
 		Own.stepImages(def.steps, r)
 		Own.packedGoals(def.steps)
-		Own.trainZones(def.steps, r)
 	end
 	-- The texts in the client's language (GuideTexts), then escaped like the
 	-- rest. While the pack's files load its names stay English: the pack's
@@ -2237,7 +2218,7 @@ local function rankEntries(packId, player, here, zone)
 				local band = math.huge
 				local start = here and guideStart(g, player)
 				if start then
-					local cost = ns.TravelCost(here, start)
+					local cost = ns.TravelCost(nil, start)
 					if cost then band = math.floor(cost / TRAVEL_TIE) end
 				end
 				-- Much of its quest XP follows on from an earlier guide this
